@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+  />
+  <title>색깔 블록 찾기</title>
+  <style>
+    :root{
+      --bg:#0f1115;
+      --card:#151925;
+      --muted:#8b95a7;
+      --text:#e6e9ef;
+      --accent:#2dd4bf;
+      --good:#22c55e;
+      --bad:#ef4444;
+      --border:rgba(255,255,255,0.08);
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Apple Color Emoji, Segoe UI Emoji;
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 50% -10%, #1a2236 0%, #0f1115 60%);
+      display:flex; align-items:center; justify-content:center;
+    }
+    .app{
+      width:100%;
+      max-width:480px;
+      padding:20px;
+    }
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border:1px solid var(--border);
+      border-radius:20px;
+      padding:18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+      backdrop-filter: blur(6px);
+    }
+    h1{
+      font-size:22px; margin:0 0 8px 0; font-weight:700; letter-spacing:-0.02em;
+    }
+    p{margin:0; color:var(--muted); font-size:14px}
+    .center{display:flex; align-items:center; justify-content:center}
+    .stack{display:flex; flex-direction:column; gap:12px}
+    .btn{
+      border:none; padding:14px 18px; border-radius:14px; font-weight:700;
+      background:linear-gradient(90deg, #16a34a, #22d3ee);
+      color:white; font-size:18px; width:100%; cursor:pointer;
+      box-shadow: 0 8px 20px rgba(34,211,238,.25);
+    }
+    .btn.secondary{
+      background:linear-gradient(90deg, #334155, #1f2937);
+      color:#e5e7eb; font-weight:600; border:1px solid var(--border);
+      box-shadow:none; font-size:16px;
+    }
+    .btn:active{transform:scale(.99)}
+    .hidden{display:none !important;}
+    .topbar{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:8px 10px; border-radius:14px; background:#0c1220; border:1px solid var(--border);
+    }
+    .label{
+      font-size:13px; color:var(--muted)
+    }
+    .bigWord{
+      font-size:28px; font-weight:900; letter-spacing:-0.02em; text-align:center;
+      padding:16px 10px; border-radius:16px; background:#0c1220; border:1px solid var(--border);
+      user-select:none; -webkit-user-select:none;
+    }
+    .grid{
+      display:grid; gap:10px; margin-top:14px;
+    }
+    .cell{
+      position:relative;
+      border-radius:14px;
+      aspect-ratio:1/1;
+      border:1px solid rgba(0,0,0,.25);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 18px rgba(0,0,0,.25);
+      overflow:hidden;
+      touch-action: manipulation;
+    }
+    .cell button{
+      position:absolute; inset:0; border:none; background:transparent; cursor:pointer;
+    }
+    .cell.mark{outline:3px solid rgba(255,255,255,.9); outline-offset:-3px;}
+    .cell.good{box-shadow: inset 0 0 0 3px rgba(34,197,94,.9), 0 10px 18px rgba(0,0,0,.25);}
+    .cell.bad{animation:shake .25s linear; box-shadow: inset 0 0 0 3px rgba(239,68,68,.9), 0 10px 18px rgba(0,0,0,.25);}
+    @keyframes shake{
+      0%{transform:translateX(0)}
+      25%{transform:translateX(-2px)}
+      50%{transform:translateX(2px)}
+      75%{transform:translateX(-2px)}
+      100%{transform:translateX(0)}
+    }
+    .result{
+      margin-top:14px;
+      padding:12px;
+      border-radius:14px;
+      border:1px dashed var(--border);
+      background:#0c1220;
+      font-size:16px;
+    }
+    .hint{
+      font-size:13px; color:var(--muted); text-align:center; margin-top:6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card stack" id="intro">
+      <h1>색깔 블록 찾기</h1>
+      <p>상단의 글자가 <b>말하는</b> 색과 같은 블록을 모두 터치하세요.</p>
+      <div class="hint">예) "파란색" 이라고 쓰여 있으면 <u>파란색 블록</u>만 모두 선택<br>❌ 오답시 +0.5초 페널티</div>
+      <button id="startBtn" class="btn">시작하기</button>
+    </div>
+    <div class="card stack hidden" id="game">
+      <div class="topbar">
+        <div class="label">목표: <b id="targetName">—</b> 블록 모두 선택</div>
+        <div class="label">⏱ <span id="timer">0.000</span>s</div>
+      </div>
+      <div id="word" class="bigWord">색상</div>
+      <div id="grid" class="grid" aria-label="색상 그리드"></div>
+      <div id="result" class="result hidden"></div>
+      <button id="restartBtn" class="btn secondary hidden">다시 시작하기</button>
+    </div>
+  </div>
+  <script>
+    const COLORS = [
+      {name:"빨간색", key:"red", hex:"#ef4444"},
+      {name:"주황색", key:"orange", hex:"#f97316"},
+      {name:"노란색", key:"yellow", hex:"#eab308"},
+      {name:"초록색", key:"green", hex:"#22c55e"},
+      {name:"파란색", key:"blue", hex:"#3b82f6"},
+      {name:"보라색", key:"purple", hex:"#a855f7"},
+      {name:"검정색", key:"black", hex:"#111827"}
+    ];
+
+    const intro = document.getElementById('intro');
+    const game = document.getElementById('game');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const wordEl = document.getElementById('word');
+    const targetNameEl = document.getElementById('targetName');
+    const gridEl = document.getElementById('grid');
+    const timerEl = document.getElementById('timer');
+    const resultEl = document.getElementById('result');
+
+    let targetName = null;
+    let textColor = null;
+    let gridColors = [];
+    let correctIndices = new Set();
+    let hitIndices = new Set();
+    let startTime = 0;
+    let rafId = null;
+    let penalty = 0;
+
+    function pickRandom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+    function byName(name){ return COLORS.find(c=>c.name===name); }
+    function formatTime(ms){ return (ms/1000).toFixed(3); }
+
+    function startTimer(){
+      startTime = performance.now();
+      function tick(){
+        const now = performance.now();
+        const elapsed = now - startTime + penalty;
+        timerEl.textContent = formatTime(elapsed);
+        rafId = requestAnimationFrame(tick);
+      }
+      tick();
+    }
+    function stopTimer(){ if(rafId){ cancelAnimationFrame(rafId); rafId=null; } }
+
+    function newRound(){
+      resultEl.classList.add('hidden');
+      restartBtn.classList.add('hidden');
+      hitIndices.clear();
+      correctIndices.clear();
+      penalty = 0;
+      gridEl.innerHTML = "";
+
+      targetName = pickRandom(COLORS).name;
+      textColor  = pickRandom(COLORS).name;
+      const textColorHex = byName(textColor).hex;
+      wordEl.textContent = targetName;
+      wordEl.style.color = textColorHex;
+      targetNameEl.textContent = targetName;
+
+      const gridSize = pickRandom([3,4,5]);
+      gridEl.style.gridTemplateColumns = `repeat(${gridSize},1fr)`;
+      const totalCells = gridSize * gridSize;
+
+      do{
+        gridColors = Array.from({length: totalCells}, ()=> pickRandom(COLORS).name);
+        correctIndices.clear();
+        gridColors.forEach((nm, idx)=>{ if(nm === targetName) correctIndices.add(idx); });
+      } while(correctIndices.size === 0);
+
+      gridColors.forEach((nm, idx)=>{
+        const c = byName(nm);
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.style.background = c.hex;
+        const btn = document.createElement('button');
+        btn.addEventListener('click', ()=> onCellTap(idx, cell));
+        btn.addEventListener('touchstart', (e)=>{ e.preventDefault(); onCellTap(idx, cell); }, {passive:false});
+        cell.appendChild(btn);
+        gridEl.appendChild(cell);
+      });
+      startTimer();
+    }
+
+    function onCellTap(idx, cellEl){
+      if(hitIndices.has(idx)) return;
+      const isCorrect = gridColors[idx] === targetName;
+      if(isCorrect){
+        hitIndices.add(idx);
+        cellEl.classList.remove('bad');
+        cellEl.classList.add('good');
+      }else{
+        penalty += 500; // 0.5초 추가
+        cellEl.classList.add('bad');
+        setTimeout(()=>cellEl.classList.remove('bad'), 250);
+        return;
+      }
+      if(hitIndices.size === correctIndices.size){
+        stopTimer();
+        const finalTime = parseFloat(timerEl.textContent);
+        resultEl.innerHTML = `🎉 성공! <b>걸린 시간: ${finalTime.toFixed(3)}초</b><br>(오답 페널티 포함)`;
+        resultEl.classList.remove('hidden');
+        restartBtn.classList.remove('hidden');
+      }
+    }
+
+    startBtn.addEventListener('click', ()=>{
+      intro.classList.add('hidden');
+      game.classList.remove('hidden');
+      newRound();
+    });
+    restartBtn.addEventListener('click', ()=>{ newRound(); });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', function (event) {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) event.preventDefault();
+      lastTouchEnd = now;
+    }, {passive:false});
+  </script>
+</body>
+</html>
